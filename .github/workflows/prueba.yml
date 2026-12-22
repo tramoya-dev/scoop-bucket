@@ -64,6 +64,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # La salida de git (el manifiesto, con acentos) se lee como UTF-8, no con la página de códigos del runner.
+          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
           $manifest = Join-Path $env:RUNNER_TEMP 'tramoya.json'
           # El manifiesto de una versión, del commit de este repositorio que la publicó.
           function Write-Manifest([string]$Version) {
