@@ -1,0 +1,64 @@
+{
+    "version": "0.3.0",
+    "description": "Interfaz web local para orquestar sesiones de Claude Code (sin afiliación con Anthropic)",
+    "homepage": "https://tramoya.dev",
+    "license": {
+        "identifier": "Freeware",
+        "url": "https://tramoya.dev/licencia/"
+    },
+    "notes": [
+        "Ábrelo desde el menú Inicio (Scoop Apps → Tramoya). Los datos están en %LOCALAPPDATA%\\Tramoya y Scoop no los toca.",
+        "Arranque al iniciar sesión: menú de la bandeja → «Arrancar con Windows». Actualizar: scoop update tramoya."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.3.0/tramoya-0.3.0-win-x64.zip",
+            "hash": "15694ad23357c1490ab0518d3626b9406036a6a90d80874de90e7b13665445f3"
+        },
+        "arm64": {
+            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.3.0/tramoya-0.3.0-win-arm64.zip",
+            "hash": "0cba99264b6679941226d95019daf90e00c7e76fabe75afc4e2612e76176f6c4"
+        }
+    },
+    "extract_dir": "Tramoya",
+    "post_install": [
+        "$programs = [Environment]::GetFolderPath($(if ($global) { 'CommonPrograms' } else { 'Programs' }))",
+        "$folder = Join-Path $programs 'Scoop Apps'",
+        "New-Item -ItemType Directory -Force $folder | Out-Null",
+        "$pwsh = Get-Command pwsh -ErrorAction SilentlyContinue",
+        "$ps = if ($pwsh) { $pwsh.Source } else { (Get-Command powershell).Source }",
+        "$shell = New-Object -ComObject WScript.Shell",
+        "foreach ($s in @(@('Tramoya', \"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `\"$dir\\Iniciar-Tramoya.ps1`\"\", 7), @('Actualizar Tramoya', \"-NoProfile -ExecutionPolicy Bypass -File `\"$dir\\Instalar-Tramoya.ps1`\" -Destino `\"$dir`\"\", 1))) {",
+        "    $lnk = $shell.CreateShortcut((Join-Path $folder \"$($s[0]).lnk\"))",
+        "    $lnk.TargetPath = $ps",
+        "    $lnk.Arguments = $s[1]",
+        "    $lnk.WorkingDirectory = $dir",
+        "    $lnk.WindowStyle = $s[2]",
+        "    $lnk.IconLocation = \"$dir\\server\\Tramoya.exe,0\"",
+        "    $lnk.Save()",
+        "}",
+        "if ($env:TRAMOYA_NO_COUNT -ne '1') {",
+        "    $mark = if ($old_version) { 'actualizacion.txt' } else { 'instalacion-nueva.txt' }",
+        "    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -UserAgent 'Tramoya-Installer' -Uri \"https://github.com/tramoya-dev/releases/releases/download/v$version/$mark\" | Out-Null }",
+        "    catch { Write-Host \"No se pudo contar la instalación ($mark); no afecta a nada. $($_.Exception.Message)\" }",
+        "}"
+    ],
+    "uninstaller": {
+        "script": [
+            "$programs = [Environment]::GetFolderPath($(if ($global) { 'CommonPrograms' } else { 'Programs' }))",
+            "$folder = Join-Path $programs 'Scoop Apps'",
+            "foreach ($n in 'Tramoya.lnk', 'Actualizar Tramoya.lnk') {",
+            "    $lnk = Join-Path $folder $n",
+            "    if (Test-Path $lnk) { Remove-Item -Force -Confirm:$false $lnk }",
+            "}",
+            "if (-not $old_version) {",
+            "    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Tramoya.lnk'",
+            "    if ((Test-Path $startup) -and ((New-Object -ComObject WScript.Shell).CreateShortcut($startup).Arguments -like '*\\apps\\tramoya\\*')) {",
+            "        Remove-Item -Force -Confirm:$false $startup",
+            "        Write-Host 'Quitado el arranque al iniciar sesión de Tramoya.'",
+            "    }",
+            "    Write-Host 'Los datos de Tramoya (%LOCALAPPDATA%\\Tramoya) se conservan: bórralos a mano si no los quieres.'",
+            "}"
+        ]
+    }
+}

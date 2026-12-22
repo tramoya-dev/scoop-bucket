@@ -1,0 +1,121 @@
+name: Prueba
+
+# Copiado por ops/cicd/canales.mjs (tramoya-dev/tramoya) en cada versión: no editar a mano aquí.
+#
+# Prueba el manifiesto de este bucket en Windows: instala la versión «desde» con el manifiesto que la publicó (del
+# historial de este repositorio), arranca Tramoya, actualiza a «hasta» y desinstala. Solo usa las descargas públicas de
+# tramoya-dev/releases; sin secretos y sin contar (TRAMOYA_NO_COUNT). En un repositorio público, Actions no cobra minutos.
+#
+#   gh workflow run prueba.yml -R tramoya-dev/scoop-bucket -f desde=0.3.0 -f hasta=0.3.1
+
+on:
+  workflow_dispatch:
+    inputs:
+      desde:
+        description: Versión que se instala primero (X.Y.Z)
+        required: true
+      hasta:
+        description: Versión a la que se actualiza (X.Y.Z)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prueba-${{ inputs.desde }}-${{ inputs.hasta }}
+  cancel-in-progress: true
+
+env:
+  DESDE: ${{ inputs.desde }}
+  HASTA: ${{ inputs.hasta }}
+  TRAMOYA_NO_COUNT: '1'
+
+jobs:
+  scoop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Versiones válidas
+        shell: bash
+        run: |
+          for v in "$DESDE" "$HASTA"; do
+            [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión no válida: $v (se espera X.Y.Z)"; exit 1; }
+          done
+
+      - name: Instalar Scoop
+        # El runner trabaja como administrador: Scoop lo admite con -RunAsAdmin. El instalador va fijado por commit y
+        # se comprueba su SHA-256 antes de ejecutarlo (al actualizarlo, cambiar los dos).
+        shell: pwsh
+        run: |
+          $url = 'https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1'
+          $file = Join-Path $env:RUNNER_TEMP 'install-scoop.ps1'
+          Invoke-WebRequest -UseBasicParsing $url -OutFile $file
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+          if ($hash -ne '4D2E09DDC6DEBA5268DC8125F5234C16327CC3F39B104172E91FE3838AC9C639') { throw "El instalador de Scoop no coincide: $hash" }
+          & $file -RunAsAdmin
+          Join-Path $env:USERPROFILE 'scoop\shims' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: Instalar, arrancar, actualizar y desinstalar
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Join-Path $env:RUNNER_TEMP 'tramoya.json'
+          # El manifiesto de una versión, del commit de este repositorio que la publicó.
+          function Write-Manifest([string]$Version) {
+              foreach ($c in (git rev-list HEAD -- bucket/tramoya.json)) {
+                  $text = (git show "${c}:bucket/tramoya.json") -join "`n"
+                  if (($text | ConvertFrom-Json).version -eq $Version) {
+                      [IO.File]::WriteAllText($manifest, $text)
+                      return
+                  }
+              }
+              throw "Este bucket no tiene el manifiesto de la $Version."
+          }
+          # Prueba de humo: arranca el servidor con datos temporales y espera a que /api/info dé la versión.
+          function Test-Server([string]$Version) {
+              $data = Join-Path $env:RUNNER_TEMP "datos-$Version"
+              New-Item -ItemType Directory -Force $data | Out-Null
+              $psi = [Diagnostics.ProcessStartInfo]::new((Join-Path $current 'server\Tramoya.exe'))
+              $psi.WorkingDirectory = $data
+              $psi.UseShellExecute = $false
+              $psi.Environment['TRAMOYA_PORT'] = '5186'
+              $psi.Environment['TRAMOYA_DATA_DIR'] = $data
+              $psi.Environment['TRAMOYA_TRAY'] = '0'
+              $process = [Diagnostics.Process]::Start($psi)
+              $info = $null
+              try {
+                  $sw = [Diagnostics.Stopwatch]::StartNew()
+                  while (-not $info -and $sw.Elapsed.TotalSeconds -lt 60 -and -not $process.HasExited) {
+                      try { $info = Invoke-RestMethod 'http://127.0.0.1:5186/api/info' -TimeoutSec 2 } catch { Start-Sleep -Milliseconds 200 }
+                  }
+              }
+              finally {
+                  if (-not $process.HasExited) { $process.Kill($true) }
+                  $process.WaitForExit(10000) | Out-Null
+              }
+              if (-not $info) { throw "El servidor de la $Version no respondió en 60 s." }
+              if ($info.version -ne $Version) { throw "Versión $($info.version), se esperaba $Version." }
+          }
+          $current = Join-Path $env:USERPROFILE 'scoop\apps\tramoya\current'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Scoop Apps'
+
+          Write-Manifest $env:DESDE
+          scoop install $manifest
+          if ((Get-Content (Join-Path $current 'VERSION') -Raw).Trim() -ne $env:DESDE) { throw "No se instaló la $env:DESDE" }
+          foreach ($l in 'Tramoya.lnk', 'Actualizar Tramoya.lnk') { if (-not (Test-Path (Join-Path $menu $l))) { throw "Falta el acceso $l" } }
+          Test-Server $env:DESDE
+
+          Write-Manifest $env:HASTA
+          scoop update tramoya
+          if ((Get-Content (Join-Path $current 'VERSION') -Raw).Trim() -ne $env:HASTA) { throw "No se actualizó a la $env:HASTA" }
+          Test-Server $env:HASTA
+
+          scoop uninstall tramoya
+          if (Test-Path (Join-Path $env:USERPROFILE 'scoop\apps\tramoya')) { throw 'Scoop no quitó la carpeta' }
+          foreach ($l in 'Tramoya.lnk', 'Actualizar Tramoya.lnk') { if (Test-Path (Join-Path $menu $l)) { throw "Queda el acceso $l" } }
+          Write-Host 'Scoop: instalar, actualizar y desinstalar, correcto.'
