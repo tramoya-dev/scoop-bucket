@@ -1,5 +1,5 @@
 {
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Interfaz web local para orquestar sesiones de Claude Code (sin afiliación con Anthropic)",
     "homepage": "https://tramoya.dev",
     "license": {
@@ -8,19 +8,21 @@
     },
     "notes": [
         "Ábrelo desde el menú Inicio (Scoop Apps → Tramoya). Los datos están en %LOCALAPPDATA%\\Tramoya y Scoop no los toca.",
-        "Arranque al iniciar sesión: menú de la bandeja → «Arrancar con Windows». Actualizar: scoop update tramoya."
+        "Arranque al iniciar sesión: menú de la bandeja → «Arrancar con Windows». Actualizar: scoop update tramoya.",
+        "En la terminal: tramoya estado, tramoya sesiones… (tramoya --help). Sin argumentos, tramoya abre Tramoya."
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.6.0/tramoya-0.6.0-win-x64.zip",
-            "hash": "f32811cf1c65d1509e1be1c09889f930f0e85a95b4a04b4c40d2962441370f56"
+            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.7.0/tramoya-0.7.0-win-x64.zip",
+            "hash": "9097e0d3eff215ae618e5d5662d5c7fd50276141188ffec5580bb28c41ce8a87"
         },
         "arm64": {
-            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.6.0/tramoya-0.6.0-win-arm64.zip",
-            "hash": "017e754dec5f184e3b60726d79a0951298ae707fc4c497d04d92b7076b8bd107"
+            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.7.0/tramoya-0.7.0-win-arm64.zip",
+            "hash": "2674d42dc72a7c9c8ae93c6ae29b90b030a3b5461804a85b8cd385e5a735e2da"
         }
     },
     "extract_dir": "Tramoya",
+    "bin": "bin\\tramoya.exe",
     "post_install": [
         "$programs = [Environment]::GetFolderPath($(if ($global) { 'CommonPrograms' } else { 'Programs' }))",
         "$folder = Join-Path $programs 'Scoop Apps'",
