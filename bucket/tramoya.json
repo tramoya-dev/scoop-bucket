@@ -1,5 +1,5 @@
 {
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "Interfaz web local para orquestar sesiones de Claude Code (sin afiliación con Anthropic)",
     "homepage": "https://tramoya.dev",
     "license": {
@@ -13,12 +13,12 @@
     ],
     "architecture": {
         "64bit": {
-            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.7.0/tramoya-0.7.0-win-x64.zip",
-            "hash": "9097e0d3eff215ae618e5d5662d5c7fd50276141188ffec5580bb28c41ce8a87"
+            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.8.0/tramoya-0.8.0-win-x64.zip",
+            "hash": "87c5326485097eeb4784ef11d53f85e6871da419703c71f2f3bb71d88c6457f2"
         },
         "arm64": {
-            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.7.0/tramoya-0.7.0-win-arm64.zip",
-            "hash": "2674d42dc72a7c9c8ae93c6ae29b90b030a3b5461804a85b8cd385e5a735e2da"
+            "url": "https://github.com/tramoya-dev/releases/releases/download/v0.8.0/tramoya-0.8.0-win-arm64.zip",
+            "hash": "c7d2a9175ddf51a8a2ece3e73fc0322536777d6705fd842948172fe5ee088b81"
         }
     },
     "extract_dir": "Tramoya",
